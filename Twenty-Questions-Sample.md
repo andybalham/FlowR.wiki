@@ -96,19 +96,16 @@ The `SetValue` method is used to set design-time values, i.e. the value will not
 
 When a flow executes, the flow values dictionary is first initialised to contain the values specified in the flow request. As the flow proceeds, the flow values are added to and overrwritten by the response values.
 
-## Handlers
-TODO
+Now we have an answer in the flow values, we need to make decision based on it. This is done via a `FlowValueDecision` as follows:
 
-# Testing
+```csharp
+    return new FlowDefinition()
 
-## Overview
-TODO
+        .Do("AskHasLegs" /* ... */)
 
-## Flow Tests
-TODO
-
-## Activity Test
-TODO
-
-## Discovery Test
-TODO
+        .Check("HasLegs", FlowValueDecision<string>.NewDefinition()
+            .BindInput(req => req.SwitchValue, "HasLegs"))
+        .When("Y").Goto("AskLegCount")
+        .When("N").Goto("AskHasScales")
+        .Else().Unhandled()
+```
