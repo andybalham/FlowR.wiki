@@ -109,3 +109,31 @@ Now we have an answer in the flow values, we need to make decision based on it. 
         .When("N").Goto("AskHasScales")
         .Else().Unhandled()
 ```
+
+`Check` indicates that we want to branch based on the current flow values. We use a static method on the core class `FlowValueDecision` to create a decision definition that we can customise. In this case, we bind the the `SwitchValue` property to the flow value for 'HasLegs'. This value will have been set by the previous step.
+
+We then specify how we want to branch using `When` and `Goto`, with the 'Gotos' referring to steps yet to come. We finish the decision with an `Else().Unhandled()`. This ensures that an exception occurs if neither 'Y' nor 'N' is found.
+
+This pattern is then repeated for each question, until we get to the point where we are going to guess:
+
+```csharp
+    return new FlowDefinition()
+
+        /* ... */
+
+        .Check("HasScales", FlowValueDecision<string>.NewDefinition()
+            .BindInput(req => req.SwitchValue, "HasScales"))
+        .When("Y").Goto("GuessSnake")
+        .When("N").Goto("GuessWorm")
+        .Else().Unhandled()
+```
+
+For each guess, we add a definition, specifying the erudite guess in question. Each guess activity is following by an `End` which indicates the flow finishes.
+
+```csharp
+        .Do("GuessSnake", new FlowActivityDefinition<GuessRequest, GuessResponse>()
+            .SetValue(req => req.Guess, "Snake"))
+        .End()
+```
+
+At the end of a flow, the flow response is bound to the current flow values. The default behaviour is to use the name of the response properties. In this case, the `Guess` property is bound to the flow value 'Guess' set by the `GuessResponse`.
