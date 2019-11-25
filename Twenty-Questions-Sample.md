@@ -1,5 +1,5 @@
 # Overview
-In this example we are going to create a console application that asks the user a series of questions and then guesses at the answer. It isn't going to be very smart with its answers, but I hope it demonstrates how to build up a flow from activities and how both can be tested quite separately.
+This sample is a console application that asks the user a series of questions and then guesses at the answer. It isn't very smart with its answers, but I hope it demonstrates how to build up a flow from activities and how the flow can be tested separately from the activities.
 
 The application is going to follow the flowchart below:
 
@@ -226,15 +226,28 @@ With this approach, it is possible to create a single xUnit theory that verifies
     }
 ```
 
-By creating `FlowContext` extension methods for each request, the test code can be simplified further:
+By creating `FlowContext` extension methods for each request, the test code can be simplified further. See [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsTest/FlowTests.cs) for the result.
+
+The sample also includes a (test)[https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsTest/DiscoveryTests.cs] that discovers all flows defined in an assembly and returns meta-data about them. This meta-data can be used to output diagrams of the flows in (DOT Language)[https://graphviz.gitlab.io/_pages/doc/info/lang.html], which can then be rendered by tools such as (GraphViz)[https://graphviz.org/]. The flowchart that started this page was generated directly from the code using this test.
+
+## Activities
+The activities are implemented by creating handler classes that implement the MediatR `IRequestHandler` interface for the request and response classes. This requires the class to implement a `Handle` method that receives a request instance and returns a response. In order to facilitate easier testing and also to demonstrate how services are injected into activities, the sample defines an `IConsoleService` for use by the activities. For example:
 
 ```csharp
-    var flowContext = new FlowContext()
-        .MockQuestionActivity("AskHasLegs", hasLegsAnswer)
-        .MockQuestionActivity("AskLegCount", legCountAnswer)
-        .MockQuestionActivity("AskEatsHay", eatsHayAnswer)
-        .MockQuestionActivity("AskCanFly", canFlyAnswer)
-        .MockQuestionActivity("AskHasScales", hasScalesAnswer)
-        .MockGuessActivity();
+    public class GuessHandler : IRequestHandler<GuessRequest, GuessResponse>
+    {
+        private readonly IConsoleService _console;
+
+        public GuessHandler(IConsoleService console)
+        {
+            _console = console ?? throw new ArgumentNullException(nameof(console));
+        }
+
+        public Task<GuessResponse> Handle(GuessRequest request, CancellationToken cancellationToken)
+        {
+            _console.WriteLine($"Is it a {request.Guess}?");
+
+            return Task.FromResult(new GuessResponse { Guess = request.Guess });
+        }
+    }
 ```
- 
