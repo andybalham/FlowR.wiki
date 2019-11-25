@@ -173,3 +173,68 @@ In order to instantiate the handler and get the definition, we use the the Micro
 
 Once we are happy that our flow is valid, we can look at seeing if it will run as expected. We can do this, as FlowR lets you mock any activity in a flow by name. This is done by instantiating and passing in a `FlowContext` instance that is configured with the mock activities.
 
+```csharp
+    var flowContext = new FlowContext()
+        .MockActivity<QuestionRequest, QuestionResponse>(
+            "AskHasLegs", req => new QuestionResponse { Answer = "Y" })
+```
+
+In this example, we are mocking the activity 'AskHasLegs' and returning the answer 'Y'. As we are using request and responses rather than interfaces, there is no need to using a mocking framework or other mechanism.
+
+With this approach, it is possible to create a single xUnit theory that verifies all possible paths through the flow.
+
+```csharp
+    [Theory]
+    [InlineData("Y", "4", "Y", "", "", "Horse")]
+    [InlineData("Y", "4", "N", "", "", "Cat")]
+    [InlineData("Y", "2", "", "N", "", "Farmer")]
+    [InlineData("Y", "2", "", "Y", "", "Duck")]
+    [InlineData("N", "", "", "", "Y", "Snake")]
+    [InlineData("N", "", "", "", "N", "Worm")]
+    public void TwentyQuestions_returns_expected_guess(
+        string hasLegsAnswer, string legCountAnswer, string eatsHayAnswer, string canFlyAnswer, string hasScalesAnswer, 
+        string expectedGuess)
+    {
+        var serviceCollection =
+            new ServiceCollection()
+                .AddMediatR(typeof(TwentyQuestionsRequest).Assembly);
+
+        using (var serviceProvider = serviceCollection.BuildServiceProvider())
+        {
+            var flowContext = new FlowContext()
+                .MockActivity<QuestionRequest, QuestionResponse>(
+                    "AskHasLegs", req => new QuestionResponse { Answer = hasLegsAnswer })
+                .MockActivity<QuestionRequest, QuestionResponse>(
+                    "AskLegCount", req => new QuestionResponse { Answer = legCountAnswer })
+                .MockActivity<QuestionRequest, QuestionResponse>(
+                    "AskEatsHay", req => new QuestionResponse { Answer = eatsHayAnswer })
+                .MockActivity<QuestionRequest, QuestionResponse>(
+                    "AskCanFly", req => new QuestionResponse { Answer = canFlyAnswer })
+                .MockActivity<QuestionRequest, QuestionResponse>(
+                    "AskHasScales", req => new QuestionResponse { Answer = hasScalesAnswer })
+                .MockActivity<GuessRequest, GuessResponse>(
+                    req => new GuessResponse { Guess = req.Guess });
+
+            var mediator = serviceProvider.GetService<IMediator>();
+
+            var response =
+                mediator.Send(new TwentyQuestionsRequest { FlowContext = flowContext })
+                    .GetAwaiter().GetResult();
+
+            Assert.Equal(expectedGuess, response.Guess);
+        }
+    }
+```
+
+By creating `FlowContext` extension methods for each request, the test code can be simplified further:
+
+```csharp
+    var flowContext = new FlowContext()
+        .MockQuestionActivity("AskHasLegs", hasLegsAnswer)
+        .MockQuestionActivity("AskLegCount", legCountAnswer)
+        .MockQuestionActivity("AskEatsHay", eatsHayAnswer)
+        .MockQuestionActivity("AskCanFly", canFlyAnswer)
+        .MockQuestionActivity("AskHasScales", hasScalesAnswer)
+        .MockGuessActivity();
+```
+ 
