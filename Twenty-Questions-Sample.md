@@ -14,7 +14,7 @@ Where I refer to an exhange, I am referring to a request/response pair.
 
 ## Exchanges
 
-## Twenty Questions
+### Twenty Questions
 The top-level exchange initiates the flow and returns the eventual guess made. Each FlowR request must subclass `FlowActivityRequest` and specify the response class.
 
 ```csharp
@@ -27,8 +27,9 @@ The top-level exchange initiates the flow and returns the eventual guess made. E
         public string Guess { get; set; }
     }
 ```
+The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/TwentyQuestionsRequest.cs).
 
-## Question
+### Question
 The question exchange is a little more interesting. The request takes a string which contains the question to ask, e.g. 'How many legs' and an array of answers, e.g. '[Y]es' and '[N]o'. The response just contains the answer that was selected. 
 
 ```csharp
@@ -44,6 +45,7 @@ The question exchange is a little more interesting. The request takes a string w
         public string Answer { get; set; }
     }
 ```
+The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/QuestionRequest.cs)
 
 ### Guess
 The guess exchange may seem a trifle odd at first glance, as both the request and response contain the same property. The request contains the guess to be made and the response will mirror this back to the flow, so that it can be returned from the flow itself.
@@ -59,9 +61,13 @@ The guess exchange may seem a trifle odd at first glance, as both the request an
         public string Guess { get; set; }
     }
 ```
+The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/GuessRequest.cs)
 
 ## Flow
-With the exchanges defined, we can start building the flow. This is done by subclassing `FlowHandler` and specifying the request and response types. The minimum implementation is shown below:
+With the exchanges defined, we can build and test the flow. 
+
+### Build
+This is done by subclassing `FlowHandler` and specifying the request and response types. The minimum implementation is shown below:
 
 ```csharp
     public class TwentyQuestionsHandler : FlowHandler<TwentyQuestionsRequest, TwentyQuestionsResponse>
@@ -137,3 +143,33 @@ For each guess, we add a definition, specifying the erudite guess in question. E
 ```
 
 At the end of a flow, the flow response is bound to the current flow values. The default behaviour is to use the name of the response properties. In this case, the `Guess` property is bound to the flow value 'Guess' set by the `GuessResponse`.
+
+The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/TwentyQuestionsRequest.cs).
+
+### Test
+
+The first test we can do to our flow is to validate it. That is, get FlowR to perform various checks such as whether all activities can be reached and that they have unique names. This process involves instantiating the flow handler and using it to obtain the flow definition. Once this is obtained, the `Validate` method is used to return an error messages. This can be wrapped up in a unit test as follows:
+
+```csharp
+    [Fact]
+    public void TwentyQuestionsRequest_is_valid_flow()
+    {
+        var serviceCollection =
+            new ServiceCollection()
+                .AddMediatR(typeof(TwentyQuestionsHandler).Assembly);
+
+        using (var serviceProvider = serviceCollection.BuildServiceProvider())
+        {
+            var mediator = serviceProvider.GetService<IMediator>();
+
+            var errorMessages =
+                new TwentyQuestionsHandler(mediator).GetFlowDefinition().Validate();
+
+            Assert.Empty(errorMessages);
+        }
+    }
+```
+In order to instantiate the handler and get the definition, we use the the Microsoft IoC implementation to obtain an `IMediator` implementation to pass to the handler constructor. Once we have instantiated the handler, it is a simple matter of getting the definition and calling the `Validate` method on it.
+
+Once we are happy that our flow is valid, we can look at seeing if it will run as expected. We can do this, as FlowR lets you mock any activity in a flow by name. This is done by instantiating and passing in a `FlowContext` instance that is configured with the mock activities.
+
