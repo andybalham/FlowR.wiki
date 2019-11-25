@@ -61,7 +61,40 @@ The guess exchange may seem a trifle odd at first glance, as both the request an
 ```
 
 ## Flow
-TODO
+With the exchanges defined, we can start building the flow. This is done by subclassing `FlowHandler` and specifying the request and response types. The minimum implementation is shown below:
+
+```csharp
+    public class TwentyQuestionsHandler : FlowHandler<TwentyQuestionsRequest, TwentyQuestionsResponse>
+    {
+        public TwentyQuestionsHandler(IMediator mediator) : base(mediator)
+        {
+        }
+
+        public override FlowDefinition GetFlowDefinition()
+        {
+            return new FlowDefinition();
+        }
+    }
+```
+
+The constructor takes an `IMediator` instance and passes it to the base class. This is used behind the scenes to despatch the requests created.
+
+The next thing to do is to start adding activities to our flow. First up we need to ask whether the creature in question has legs or not. This is done as follows:
+
+```csharp
+    return new FlowDefinition()
+
+        .Do("AskHasLegs", new FlowActivityDefinition<QuestionRequest, QuestionResponse>()
+            .SetValue(req => req.Question, "Does it have legs")
+            .SetValue(req => req.Answers, new[] { "[Y]es", "[N]o" })
+            .BindOutput(res => res.Answer, "HasLegs"))
+```
+
+`Do` indicates that an activity is to be performed. This is followed by the name of the activity, which must be unique within a flow, and the activity definition. The definition specifies how the request values are populated and how the response values are stored in the flow values.
+
+The `SetValue` method is used to set design-time values, i.e. the value will not be bound to any flow value at runtime. The `BindOutput` method is used to specify what to do with the response values. In this case, we are saying to store the answer in a flow value called 'HasLegs'. 
+
+When a flow executes, the flow values dictionary is first initialised to contain the values specified in the flow request. As the flow proceeds, the flow values are added to and overrwritten by the response values.
 
 ## Handlers
 TODO
