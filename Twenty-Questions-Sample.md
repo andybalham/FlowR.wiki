@@ -14,7 +14,7 @@ Where I refer to an exhange, I am referring to a request/response pair.
 
 ## Exchanges
 
-### Twenty Questions
+### Twenty Questions Exchange
 The top-level exchange initiates the flow and returns the eventual guess made. Each FlowR request must subclass `FlowActivityRequest` and specify the response class.
 
 ```csharp
@@ -29,7 +29,7 @@ The top-level exchange initiates the flow and returns the eventual guess made. E
 ```
 The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/TwentyQuestionsRequest.cs).
 
-### Question
+### Question Exchange
 The question exchange is a little more interesting. The request takes a string which contains the question to ask, e.g. 'How many legs' and an array of answers, e.g. '[Y]es' and '[N]o'. The response just contains the answer that was selected. 
 
 ```csharp
@@ -47,7 +47,7 @@ The question exchange is a little more interesting. The request takes a string w
 ```
 The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/QuestionRequest.cs)
 
-### Guess
+### Guess Exchange
 The guess exchange may seem a trifle odd at first glance, as both the request and response contain the same property. The request contains the guess to be made and the response will mirror this back to the flow, so that it can be returned from the flow itself.
 
 ```csharp
@@ -63,10 +63,10 @@ The guess exchange may seem a trifle odd at first glance, as both the request an
 ```
 The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/GuessRequest.cs)
 
-## Flow
+## Flows
 With the exchanges defined, we can build and test the flow. 
 
-### Build
+### Flow Build
 This is done by subclassing `FlowHandler` and specifying the request and response types. The minimum implementation is shown below:
 
 ```csharp
@@ -146,7 +146,7 @@ At the end of a flow, the flow response is bound to the current flow values. The
 
 The full source can be found [here](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/TwentyQuestionsRequest.cs).
 
-### Test
+### Flow Test
 
 The first test we can do to our flow is to validate it. That is, get FlowR to perform various checks such as whether all activities can be reached and that they have unique names. This process involves instantiating the flow handler and using it to obtain the flow definition. Once this is obtained, the `Validate` method is used to return an error messages. This can be wrapped up in a unit test as follows:
 
@@ -231,7 +231,45 @@ By creating `FlowContext` extension methods for each request, the test code can 
 The sample also includes a [test](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsTest/DiscoveryTests.cs) that discovers all flows defined in an assembly and returns meta-data about them. This meta-data can be used to output diagrams of the flows in [DOT Language](https://graphviz.gitlab.io/_pages/doc/info/lang.html), which can then be rendered by tools such as [GraphViz](https://graphviz.org/). The flowchart that started this page was generated directly from the code using this test.
 
 ## Activities
-The activities are implemented by creating handler classes that implement the MediatR `IRequestHandler` interface for the request and response classes. This requires the class to implement a `Handle` method that receives a request instance and returns a response. In order to facilitate easier testing and also to demonstrate how services are injected into activities, the sample defines an `IConsoleService` for use by the activities. For example:
+The activities are implemented by creating handler classes that implement the MediatR `IRequestHandler` interface for the request and response classes. This requires the class to implement a `Handle` method that receives a request instance and returns a response. In order to facilitate easier testing and also to demonstrate how services are injected into activities, the sample defines an `IConsoleService` for use by the activities.
+
+### Question Handler
+The question handler uses an injected [`IConsoleService`](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsCore/IConsoleService.cs) implementation to output the question and possible answers to the user. It then reads the user's input and loops round until a valid option was selected. This option is then return in the response.
+
+```csharp
+    public class QuestionHandler : IRequestHandler<QuestionRequest, QuestionResponse>
+    {
+        private readonly IConsoleService _console;
+
+        public QuestionHandler(IConsoleService console)
+        {
+            _console = console ?? throw new ArgumentNullException(nameof(console));
+        }
+
+        public Task<QuestionResponse> Handle(QuestionRequest request, CancellationToken cancellationToken)
+        {
+            _console.WriteLine($"{request.Question}?");
+            _console.WriteLine(string.Join(", ", request.Answers));
+
+            var options =
+                new HashSet<string>(request.Answers.Select(a =>
+                    Regex.Match(a, "\\[(?<answer>[^]])\\]").Groups["answer"].Value.ToUpper()));
+
+            var answer = _console.ReadLine()?.ToUpper();
+
+            while (!options.Contains(answer))
+            {
+                _console.WriteLine(string.Join(", ", request.Answers));
+                answer = _console.ReadLine()?.ToUpper();
+            }
+
+            return Task.FromResult(new QuestionResponse { Answer = answer });
+        }
+    }
+```
+
+### Guess Handler
+The guess handler uses an injected `IConsoleService` implementation to output the guess to the user. A response is then return with the guess and so added to the flow values.
 
 ```csharp
     public class GuessHandler : IRequestHandler<GuessRequest, GuessResponse>
@@ -250,4 +288,52 @@ The activities are implemented by creating handler classes that implement the Me
             return Task.FromResult(new GuessResponse { Guess = request.Guess });
         }
     }
+```
+
+## Console Application
+The final step is to create the console application to provide an implementation for the `IConsoleService` and call the flow.
+
+The MediatR `AddMediatR` extension method is used to register the exchanges and handlers with the IoC container. A singleton [`ConsoleService`](https://github.com/andybalham/FlowR/blob/master/FlowR/Samples/TwentyQuestions/TwentyQuestionsConsole/ConsoleService.cs) is registered as well.
+
+The resulting service provider is used to obtain an `IMediator` implementation, which is used to despatch the request to run the flow. 
+
+```csharp
+    static void Main(string[] args)
+    {
+        var serviceCollection =
+            new ServiceCollection()
+                .AddMediatR(typeof(TwentyQuestionsRequest).Assembly)
+                .AddSingleton<IConsoleService>(new ConsoleService());
+
+        using (var serviceProvider = serviceCollection.BuildServiceProvider())
+        {
+            var mediator = serviceProvider.GetService<IMediator>();
+
+            var response =
+                mediator.Send(new TwentyQuestionsRequest())
+                    .GetAwaiter().GetResult();
+
+            Console.WriteLine("****************************************************");
+            Console.WriteLine($"Guess: {response.Guess}");
+            Console.WriteLine($"Trace: {response.Trace}");
+        }
+    }
+```
+
+Once the flow is complete, the `Guess` value is outputted from the response along with the `Trace` value. The `Trace` value is a FlowR-specific property and contains a summary of the path through the flow. Running the program gives output like the following:
+
+```
+Does it have legs?
+[Y]es, [N]o
+y
+How many legs does it have?
+[2], [4]
+4
+Does it eat hay?
+[Y]es, [N]o
+n
+Is it a Cat?
+****************************************************
+Guess: Cat
+Trace: AskHasLegs -> HasLegs ? Y -> AskLegCount -> LegCount ? 4 -> AskEatsHay -> EatsHay ? N -> GuessCat
 ```
