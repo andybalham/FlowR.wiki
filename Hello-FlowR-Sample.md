@@ -1,8 +1,4 @@
-# Hello FlowR
-
-FlowR models in-process flows as a sequence of request/response exchanges. It uses the [MediatR](https://github.com/jbogard/MediatR) framework to despatch the requests to decoupled handlers.
-
-A flow in FlowR is modelled as as a request, a response and a handler. The following example implements a flow that is made up of a single activity that outputs 'Hello' plus a name passed in and returns the text that was outputted.
+This sample demostrates how to create a flow that can receive input, call an activity to do something and then return the output from that activity. 
 
 We first define the request response exchange for the flow.
 
