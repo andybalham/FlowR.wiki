@@ -148,24 +148,24 @@ The full source can be found [here](https://github.com/andybalham/FlowR/blob/mas
 
 ### Flow Test
 
-The first test we can do to our flow is to validate it. That is, get FlowR to perform various checks such as whether all activities can be reached and that they have unique names. This process involves instantiating the flow handler and using it to obtain the flow definition. Once this is obtained, the `Validate` method is used to return an error messages. This can be wrapped up in a unit test as follows:
+The first test we can do to our flow is to validate it. That is, get FlowR to perform various checks such as whether all activities can be reached and that they have unique names. This is achieved by registering the assembly with your IoC container and sending a `FlowValidationRequest`. The response will contain any errors grouped by requset. This can be wrapped up in a unit test as follows:
 
 ```csharp
     [Fact]
-    public void TwentyQuestionsRequest_is_valid_flow()
+    public async void TwentyQuestionsRequest_is_valid_flow()
     {
         var serviceCollection =
             new ServiceCollection()
+                .AddMediatR(typeof(FlowValidationRequest).Assembly)
                 .AddMediatR(typeof(TwentyQuestionsHandler).Assembly);
 
         using (var serviceProvider = serviceCollection.BuildServiceProvider())
         {
             var mediator = serviceProvider.GetService<IMediator>();
 
-            var errorMessages =
-                new TwentyQuestionsHandler(mediator).GetFlowDefinition().Validate();
+            var response = await mediator.Send(new FlowValidationRequest());
 
-            Assert.Empty(errorMessages);
+            Assert.Empty(response.Errors);
         }
     }
 ```
