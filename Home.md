@@ -5,6 +5,8 @@
 ## Hello FlowR
 [Hello FlowR](https://github.com/andybalham/FlowR/tree/master/FlowR/Samples/HelloFlowR) is a console application that demonstrates a simple flow containing a single activity that combines a design-time and run-time value to say hello.
 
+A guide to this sample can be found [here](https://github.com/andybalham/FlowR/wiki/Hello-FlowR-Sample).
+
 ## Twenty Questions
 [Twenty Questions](https://github.com/andybalham/FlowR/tree/master/FlowR/Samples/TwentyQuestions) is a console application that demonstrates the multi-branch flow shown below. The flowchart below was created using FlowR's ability to generate diagrams in DOT Language directly from the code.
 
