@@ -25,9 +25,9 @@ We also provide a `FlowDefinition`. This is where we define the activities in ou
         {
         }
 
-        public override FlowDefinition GetFlowDefinition()
+        protected override void ConfigureDefinition(FlowDefinition<SayHelloRequest, SayHelloResponse> flowDefinition)
         {
-            return new FlowDefinition()
+            flowDefinition
                 .Do("SayHello", new FlowActivityDefinition<SayGreetingRequest, SayGreetingResponse>()
                     .SetValue(req => req.Greeting, "Hello"));
         }
