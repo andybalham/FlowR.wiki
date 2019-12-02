@@ -75,20 +75,17 @@ This is done by subclassing `FlowHandler` and specifying the request and respons
         public TwentyQuestionsHandler(IMediator mediator) : base(mediator)
         {
         }
-
-        public override FlowDefinition GetFlowDefinition()
-        {
-            return new FlowDefinition();
-        }
     }
 ```
 
 The constructor takes an `IMediator` instance and passes it to the base class. This is used behind the scenes to despatch the requests created.
 
-The next thing to do is to start adding activities to our flow. First up we need to ask whether the creature in question has legs or not. This is done as follows:
+The next thing to do is to start adding activities to our flow. First up we need to ask whether the creature in question has legs or not. This is done by overriding the `ConfigureDefinition` base method and adding activities and decisions:
 
 ```csharp
-    return new FlowDefinition()
+protected override void ConfigureDefinition(FlowDefinition<TwentyQuestionsRequest, TwentyQuestionsResponse> flowDefinition)
+{
+    flowDefinition
 
         .Do("AskHasLegs", new FlowActivityDefinition<QuestionRequest, QuestionResponse>()
             .SetValue(req => req.Question, "Does it have legs")
